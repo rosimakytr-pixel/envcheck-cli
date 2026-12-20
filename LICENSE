@@ -1,0 +1,54 @@
+import argparse
+import sys
+from pathlib import Path
+
+
+def parse_env(filepath: Path) -> dict[str, str]:
+    if not filepath.exists():
+        print(f"Error: File '{filepath}' not found.")
+        sys.exit(1)
+
+    env_vars = {}
+    for line_num, raw_line in enumerate(filepath.read_text(encoding="utf-8").splitlines(), start=1):
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" not in line:
+            print(f"Warning: Malformed line {line_num} in {filepath}: {line}")
+            continue
+        key, value = line.split("=", 1)
+        env_vars[key.strip()] = value.strip()
+    return env_vars
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Validate .env files against a template.")
+    parser.add_argument("--env", default=".env", help="Path to your .env file")
+    parser.add_argument("--example", default=".env.example", help="Path to the .env.example template")
+    args = parser.parse_args()
+
+    actual = parse_env(Path(args.env))
+    template = parse_env(Path(args.example))
+
+    missing = [key for key in template if key not in actual]
+    empty = [key for key, val in actual.items() if key in template and val == ""]
+
+    if not missing and not empty:
+        print("OK: All required environment variables are set.")
+        sys.exit(0)
+
+    if missing:
+        print("Missing keys:")
+        for key in missing:
+            print(f"  - {key}")
+
+    if empty:
+        print("Empty values:")
+        for key in empty:
+            print(f"  - {key}")
+
+    sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
